@@ -61,7 +61,7 @@ h1 small { font-size: 15px; font-weight: 500; }
 
 .auto-btn { flex: none; width: 100%; border: 0; border-radius: 22px; background: var(--accent); color: #fff; font-size: 22px;
   font-weight: 800; padding: min(24px, 3vh); }
-.auto-btn.on { background: var(--red); }
+.auto-btn.on { background: var(--red); --lv: 0; box-shadow: 0 0 0 calc(3px + var(--lv) * 12px) rgba(255,255,255,.25); transition: box-shadow .1s; }
 
 /* ---------- 크게 보기 ---------- */
 .big { position: fixed; inset: 0; z-index: 50; background: #fff; color: #111; display: flex; flex-direction: column;

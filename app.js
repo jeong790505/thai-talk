@@ -48,7 +48,7 @@ const audio = new Audio();
 const S = {
   mode: store.get("mode", "ptt"), rec: null, autoOn: false, sessions: null, sig: "",
   cur: { ko: null, th: null }, pendingIn: { ko: "", th: "" }, pendingAt: { ko: 0, th: 0 },
-  turns: [], drops: 0, wake: null,
+  turns: [], drops: 0, wake: null, lastOut: { ko: 0, th: 0 }, held: { ko: [], th: [] },
 };
 
 function setStatus(text, err = false) { const s = $("status"); s.textContent = text; s.classList.toggle("err", err); }
@@ -109,13 +109,22 @@ function takePending(d, t) {
 }
 function onOutput(d, text) {
   const t = ensureTurn(d); takePending(d, t); t.dst += text; updateTurn(t); saveLog();
-  if (!S.rec && !S.autoOn) setStatus("버튼을 누르고 말하세요");
+  S.lastOut[d] = Date.now();
+  // 자동 모드에서 잠시 보류해 둔 음성 재생
+  const held = S.held[d].filter((h) => Date.now() - h.at < 2500); S.held[d] = [];
+  for (const h of held) playInto(t, h.b64, h.rate);
+  if (!S.rec && !S.autoOn) setStatus(S.mode === "auto" ? "자동 통역 멈춤" : "버튼을 누르고 말하세요");
 }
+function playInto(t, b64, rate) { t.audio.push([b64, rate]); audio.play(b64, rate); updateTurn(t); }
 function onAudio(d, b64, rate) {
+  // 자동 모드: 두 세션이 모두 듣기 때문에, 번역 자막이 실제로 나온 세션의 음성만 재생 (반대쪽 세션의 잡음 방지)
+  if (S.mode === "auto" && Date.now() - S.lastOut[d] > 3000) {
+    S.held[d].push({ b64, rate, at: Date.now() });
+    if (S.held[d].length > 20) S.held[d].shift();
+    return;
+  }
   const t = ensureTurn(d); takePending(d, t);
-  t.audio.push([b64, rate]);
-  audio.play(b64, rate);
-  updateTurn(t);
+  playInto(t, b64, rate);
 }
 
 function renderTurn(t) {
@@ -227,7 +236,9 @@ audio.onChunk = (pcm) => {
   S.sessions.ko.send(pcm); S.sessions.th.send(pcm);
 };
 audio.onLevel = (peak) => {
-  if (S.rec) $("btn-" + S.rec).style.setProperty("--lv", Math.min(1, peak * 3).toFixed(2));
+  const lv = Math.min(1, peak * 3).toFixed(2);
+  if (S.rec) $("btn-" + S.rec).style.setProperty("--lv", lv);
+  if (S.autoOn) $("btn-auto").style.setProperty("--lv", audio.busy ? 0 : lv);
 };
 
 // ---------- 자동 모드 ----------
@@ -303,7 +314,7 @@ function renderSetup() {
 function setSetupMsg(text, kind) { const m = $("setup-msg"); m.textContent = text; m.className = "msg " + (kind || ""); }
 function extractKey(text) {
   const t = (text || "").trim();
-  const m = t.match(/AIza[0-9A-Za-z_\-]{20,}/);
+  const m = t.match(/AIza[0-9A-Za-z_\-]{20,}|AQ\.[0-9A-Za-z_\-]{20,}/); // 구글 키 형식 (예전 AIza…, 새 AQ.…)
   return m ? m[0] : t.replace(/\s+/g, "");
 }
 let checking = false;

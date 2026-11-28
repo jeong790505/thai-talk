@@ -1,5 +1,5 @@
 // 앱 화면은 오프라인에서도 열리도록 캐시 (통역 자체는 인터넷 필요)
-const CACHE = "thai-talk-v1";
+const CACHE = "thai-talk-v2";
 const ASSETS = ["./", "index.html", "style.css", "app.js", "live.js", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {

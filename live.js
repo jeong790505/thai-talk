@@ -40,6 +40,17 @@ function bufFromB64(b64) {
 }
 const SILENCE_100MS = b64FromBuf(new Int16Array(1600).buffer);
 
+// 16bit PCM(base64)이 사실상 무음인지 (최대 진폭 < 400/32768)
+function isSilent(b64) {
+  const s = atob(b64);
+  for (let i = 0; i + 1 < s.length; i += 2) {
+    let v = s.charCodeAt(i) | (s.charCodeAt(i + 1) << 8);
+    if (v & 0x8000) v -= 0x10000;
+    if (v > 400 || v < -400) return false;
+  }
+  return true;
+}
+
 export async function testKey(key, model = DEFAULT_MODEL) {
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}?key=${encodeURIComponent(key)}`);
   const data = await res.json().catch(() => ({}));
@@ -160,6 +171,9 @@ export class TranslateSession {
     if (sc.outputTranscription?.text) this.cb.onOutput?.(sc.outputTranscription.text);
     for (const part of sc.modelTurn?.parts || []) {
       if (part.inlineData?.data && part.inlineData.mimeType?.startsWith("audio/")) {
+        // 번역 모델은 말이 없을 때도 무음 오디오를 계속 보낸다 → 무음 조각은 버림
+        // (안 버리면 재생이 끝나지 않아 자동 모드 마이크가 영원히 닫히고, 빈 말풍선이 생김)
+        if (isSilent(part.inlineData.data)) continue;
         const rate = Number((part.inlineData.mimeType.match(/rate=(\d+)/) || [])[1]) || 24000;
         this.cb.onAudio?.(part.inlineData.data, rate);
       }
@@ -172,6 +186,7 @@ export class TranslateSession {
   }
 
   send(pcm) {
+    this.cancelFlush();
     const b64 = b64FromBuf(pcm);
     if (this.open) return this._sendB64(b64);
     this.pending.push(b64);
@@ -179,12 +194,19 @@ export class TranslateSession {
     this.connect().catch(() => {});
   }
 
-  // 말이 끝났음을 알리기: 1.2초 무음을 보내 마지막 문장까지 번역되게 함
-  flush() {
-    for (let i = 0; i < 12; i++) this.open ? this._sendB64(SILENCE_100MS) : this.pending.push(SILENCE_100MS);
+  // 말이 끝난 뒤: 모델은 1~2초 늦게 따라오며 번역하므로, 무음을 실시간으로 3초 더 보내야 마지막 문장까지 나온다
+  // (audioStreamEnd나 무음 한꺼번에 보내기로는 마지막 문장이 사라짐 — 실제 API로 확인)
+  flush(sec = 3) {
+    this.cancelFlush();
+    let n = sec * 10;
+    this.flushTimer = setInterval(() => {
+      if (n-- <= 0) return this.cancelFlush();
+      if (this.open) this._sendB64(SILENCE_100MS); else this.pending.push(SILENCE_100MS);
+    }, 100);
   }
+  cancelFlush() { clearInterval(this.flushTimer); this.flushTimer = null; }
 
-  close() { this.pending = []; const ws = this.ws; this.ws = null; this.ready = false; this.connecting = null; try { ws?.close(); } catch {} }
+  close() { this.cancelFlush(); this.pending = []; const ws = this.ws; this.ws = null; this.ready = false; this.connecting = null; try { ws?.close(); } catch {} }
 }
 
 function closeReason(e) {
