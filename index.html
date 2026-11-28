@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#0b0f17" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="타이톡" />
+  <title>타이톡 · 한국어↔태국어 음성 통역</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- 통역 (메인) -->
+  <section id="view-talk" class="view talk active">
+    <header class="talk-top">
+      <h1>타이톡 <small>🇰🇷⇄🇹🇭</small></h1>
+      <div class="seg" role="tablist" aria-label="모드">
+        <button id="mode-ptt" class="on">버튼</button>
+        <button id="mode-auto">자동</button>
+      </div>
+      <button class="icon-btn" data-go="settings" aria-label="설정">⚙️</button>
+    </header>
+
+    <div id="log" class="log">
+      <div id="empty" class="empty-guide">
+        <b>사용법</b>
+        <p>🇰🇷 버튼을 누르고 한국어로 말한 뒤 <b>다시 누르면</b> 태국어 음성으로 나와요.</p>
+        <p>태국 분께는 🇹🇭 버튼을 눌러주고 말하게 하세요.<br><span class="th">กดปุ่ม 🇹🇭 แล้วพูดภาษาไทย พูดเสร็จแล้วกดอีกครั้ง</span></p>
+        <p><b>자동</b> 모드: 버튼 없이 둘 다 그냥 말하면 알아서 번역해요 (조용한 곳 추천).</p>
+        <p>번역 말풍선의 <b>⛶</b>를 누르면 글자를 크게 보여줄 수 있어요.</p>
+      </div>
+    </div>
+
+    <div id="status" class="status">버튼을 누르고 말하세요</div>
+
+    <div class="talk-btns">
+      <button id="btn-ko" class="talk-btn ko"><span class="flag">🇰🇷</span><b>한국어</b><small>누르고 말하기</small></button>
+      <button id="btn-th" class="talk-btn th"><span class="flag">🇹🇭</span><b>ภาษาไทย</b><small>กดแล้วพูด</small></button>
+    </div>
+    <button id="btn-auto" class="auto-btn hidden">▶ 자동 통역 시작</button>
+  </section>
+
+  <!-- 크게 보기 -->
+  <div id="big" class="big hidden">
+    <div id="big-inner" class="big-inner">
+      <div id="big-text" class="big-text"></div>
+      <div id="big-sub" class="big-sub"></div>
+    </div>
+    <div class="big-btns">
+      <button id="big-rotate">🔄 뒤집기</button>
+      <button id="big-play">🔊 다시 듣기</button>
+      <button id="big-close">✕ 닫기</button>
+    </div>
+  </div>
+
+  <!-- 처음 설정 -->
+  <section id="view-setup" class="view">
+    <header class="top">
+      <button class="icon-btn" data-go="talk" aria-label="뒤로">←</button>
+      <h1>시작하기</h1>
+      <span></span>
+    </header>
+
+    <div id="step-install" class="card step hidden">
+      <div class="step-no">먼저!</div>
+      <b>홈 화면에 앱으로 추가해 주세요</b>
+      <p id="install-guide"></p>
+      <small>홈 화면 앱과 사파리는 저장 공간이 따로라서, <b>홈 화면 아이콘으로 연 다음</b> 키를 넣어야 해요.</small>
+    </div>
+
+    <div class="card step">
+      <div class="step-no">1</div>
+      <b>무료 Gemini API 키 받기</b>
+      <p>구글 계정으로 로그인 → <b>“Create API key”</b> → 만들어진 키 옆 <b>복사</b> 버튼.</p>
+      <a class="big-btn link-btn" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">🔑 무료 키 받으러 가기</a>
+      <small>결제 카드를 등록하지 않으면 요금이 나오지 않아요.</small>
+    </div>
+
+    <div class="card step">
+      <div class="step-no">2</div>
+      <b>복사한 키 붙여넣기</b>
+      <p>키를 복사했으면 이 앱으로 돌아와서 아래 버튼을 누르세요.</p>
+      <button id="btn-paste-key" class="big-btn">📋 붙여넣기</button>
+      <input id="setup-key" type="password" autocomplete="off" placeholder="또는 여기에 직접 붙여넣기 (AIza…)" />
+      <button id="btn-show-key" class="text-btn">키 보기</button>
+      <div id="setup-msg" class="msg"></div>
+    </div>
+
+    <div id="setup-done" class="card step done hidden">
+      <b>✅ 준비 끝!</b>
+      <p>처음 한 번은 마이크 권한을 허용해 주세요.</p>
+      <button class="big-btn" data-go="talk">🇹🇭 통역 시작하러 가기</button>
+    </div>
+
+    <p class="tip">🔒 키는 이 폰 안에만 저장되고 구글 서버와 직접 통신해요. 무료 등급 대화 내용은 구글 서비스 개선에 쓰일 수 있어요.</p>
+  </section>
+
+  <!-- 설정 -->
+  <section id="view-settings" class="view">
+    <header class="top">
+      <button class="icon-btn" data-go="talk" aria-label="뒤로">←</button>
+      <h1>설정</h1>
+      <span></span>
+    </header>
+    <label>Gemini API 키 (무료)
+      <input id="set-key" type="password" autocomplete="off" placeholder="AIza..." />
+      <small>이 폰의 브라우저에만 저장돼요.</small>
+    </label>
+    <label>내 성별 (태국어 존댓말 끝맺음)
+      <select id="set-gender">
+        <option value="m">남성 — ครับ (크랍)</option>
+        <option value="f">여성 — ค่ะ (카)</option>
+      </select>
+    </label>
+    <label>상황 (번역 말투 참고용)
+      <select id="set-scene">
+        <option value="travel">여행 (식당·택시·쇼핑·호텔)</option>
+        <option value="friend">친구·지인과 대화</option>
+        <option value="business">업무·공식적인 자리</option>
+      </select>
+    </label>
+    <label>모델
+      <input id="set-model" type="text" autocomplete="off" />
+      <small>기본값 gemini-3.5-live-translate-preview. 바꿀 일 거의 없어요.</small>
+    </label>
+    <button id="btn-save-settings" class="big-btn">저장</button>
+    <button id="btn-test-key" class="wide-btn ghost">🔌 API 키 연결 테스트</button>
+    <button class="wide-btn ghost" data-go="setup">🔑 키 발급·붙여넣기 도우미</button>
+    <button id="btn-share" class="wide-btn ghost">💌 친구에게 앱 공유하기</button>
+    <div id="settings-msg" class="msg"></div>
+    <button id="btn-clear-log" class="wide-btn danger">대화 기록 지우기</button>
+    <p class="tip">요금: 결제 카드를 등록하지 않은 무료 키는 돈이 나가지 않아요. 한도를 넘으면 “사용량 한도” 안내가 뜨고 잠시 뒤 다시 쓸 수 있어요.</p>
+  </section>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
